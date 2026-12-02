@@ -1396,6 +1396,10 @@ static int ext4_ext_grow_indepth(struct ext4_inode_ref *inode_ref,
 	ext4_fsblk_t newblock, goal = 0;
 	int err = EOK;
 
+	/* A new level would make a tree ext4_ext_check() refuses. */
+	if (ext_depth(inode_ref->inode) >= EXT4_EXTENT_MAX_DEPTH)
+		return EIO;
+
 	/* Try to prepend new index to old one */
 	if (ext_depth(inode_ref->inode))
 		goal = ext4_idx_pblock(
@@ -1490,10 +1494,12 @@ again:
 
 			ret = ext4_find_extent(
 			    inode_ref, to_le32(newext->first_block), ppath, 0);
+			/* On failure ext4_find_extent() has freed the path and
+			 * cleared *ppath. */
+			path = *ppath;
 			if (ret != EOK)
 				goto out;
 
-			path = *ppath;
 			/*
 			 * After growing the tree, there should be free space in
 			 * the only child node of the root.
